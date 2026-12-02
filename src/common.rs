@@ -2099,6 +2099,7 @@ pub fn _make_fd_to_json(id: i32, path: String, entries: &Vec<FileEntry>) -> Map<
         entry_map.insert("name".into(), json!(entry.name));
         entry_map.insert("size".into(), json!(entry.size));
         entry_map.insert("modified_time".into(), json!(entry.modified_time));
+        entry_map.insert("label".into(), json!(entry.label));
         entries_out.push(entry_map);
     }
     fd_json.insert("entries".into(), json!(entries_out));

@@ -361,6 +361,8 @@ class FileController {
   final directory = FileDirectory().obs;
 
   final history = RxList<String>.empty(growable: true);
+  // RustDesk Remote: paths for "Forward" (filled by goBack, cleared on new navigation).
+  final forwardHistory = RxList<String>.empty(growable: true);
   final sortBy = SortBy.name.obs;
   var sortAscending = true;
   // Incremented for each navigation; only the latest generation applies results.
@@ -522,6 +524,7 @@ class FileController {
     }
     if (!isBack) {
       pushHistory();
+      forwardHistory.clear();
     }
     final showHidden = options.value.showHidden;
     final isWindows = options.value.isWindows;
@@ -578,6 +581,17 @@ class FileController {
       goBack();
       return;
     }
+    final current = directory.value.path;
+    unawaited(_openDirectoryPath(path, isBack: true).then<void>((ok) {
+      if (ok && current.isNotEmpty) forwardHistory.add(current);
+    }));
+  }
+
+  /// RustDesk Remote: undo the last "Back".
+  void goForward() {
+    if (forwardHistory.isEmpty) return;
+    final path = forwardHistory.removeLast();
+    pushHistory();
     unawaited(_openDirectoryPath(path, isBack: true).then<void>((_) {}));
   }
 
@@ -1792,6 +1806,8 @@ class Entry {
   String name = "";
   String path = "";
   int size = 0;
+  // RustDesk Remote: volume label of a drive entry ("" if unknown).
+  String label = "";
 
   Entry();
 
@@ -1800,7 +1816,12 @@ class Entry {
     modifiedTime = json['modified_time'];
     name = json['name'];
     size = json['size'];
+    label = (json['label'] as String?) ?? "";
   }
+
+  /// Name as Windows Explorer shows it: "Data (D:)" for drives.
+  String get displayName =>
+      isDrive && label.isNotEmpty ? '$label ($name)' : name;
 
   bool get isFile => entryType > 3;
 

@@ -490,6 +490,8 @@ class _FileManagerViewState extends State<FileManagerView> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // RustDesk Remote: Explorer-like quick access pane.
+                _QuickAccessPane(controller: controller, isLocal: isLocal),
                 Expanded(
                     child: MouseRegion(
                   onEnter: (evt) {
@@ -615,6 +617,23 @@ class _FileManagerViewState extends State<FileManagerView> {
                     onPressed: () {
                       selectedItems.clear();
                       controller.goBack();
+                    },
+                  ),
+                  MenuButton(
+                    tooltip: translate('Forward'),
+                    padding: EdgeInsets.only(
+                      right: 3,
+                    ),
+                    child: SvgPicture.asset(
+                      "assets/arrow.svg",
+                      colorFilter:
+                          svgColor(Theme.of(context).tabBarTheme.labelColor),
+                    ),
+                    color: Theme.of(context).cardColor,
+                    hoverColor: Theme.of(context).hoverColor,
+                    onPressed: () {
+                      selectedItems.clear();
+                      controller.goForward();
                     },
                   ),
                   MenuButton(
@@ -1222,7 +1241,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                     width: _nameColWidth.value,
                                     child: Tooltip(
                                       waitDuration: Duration(milliseconds: 500),
-                                      message: entry.name,
+                                      message: entry.displayName,
                                       child: Row(children: [
                                         entry.isDrive
                                             ? Image(
@@ -1243,7 +1262,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                                         .labelColor),
                                               ),
                                         Expanded(
-                                            child: Text(entry.name.nonBreaking,
+                                            child: Text(entry.displayName.nonBreaking,
                                                 style: TextStyle(
                                                     color: selectedItems.items
                                                             .contains(entry)
@@ -1415,6 +1434,26 @@ class _FileManagerViewState extends State<FileManagerView> {
           _moveSelectionByKey(-all(), true),
       const SingleActivator(LogicalKeyboardKey.end, shift: true): () =>
           _moveSelectionByKey(all(), true),
+      // RustDesk Remote: Explorer navigation keys.
+      const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () {
+        selectedItems.clear();
+        controller.goBack();
+      },
+      const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): () {
+        selectedItems.clear();
+        controller.goForward();
+      },
+      const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () {
+        selectedItems.clear();
+        controller.goToParentDirectory();
+      },
+      const SingleActivator(LogicalKeyboardKey.backspace): () {
+        selectedItems.clear();
+        controller.goBack();
+      },
+      const SingleActivator(LogicalKeyboardKey.f5): () => controller.refresh(),
+      const SingleActivator(LogicalKeyboardKey.keyA, control: true): () =>
+          selectedItems.selectAll(_filteredEntries()),
       const SingleActivator(LogicalKeyboardKey.enter): _openSelectedDirectory,
       const SingleActivator(LogicalKeyboardKey.numpadEnter):
           _openSelectedDirectory,
@@ -1693,7 +1732,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                             ?.withOpacity(0.7)),
                                     SizedBox(width: 10),
                                     Text(
-                                      entry.name,
+                                      entry.displayName,
                                       style: style,
                                     )
                                   ]),
@@ -1859,4 +1898,209 @@ Widget buildWindowsThisPC(BuildContext context, [TextStyle? textStyle]) {
     SizedBox(width: 10),
     Text(translate('This PC'), style: textStyle)
   ]);
+}
+
+/// RustDesk Remote: Explorer-like quick access pane for one side of the file
+/// manager: common folders under the home directory and "This PC" drives
+/// (shown with their volume labels, e.g. "Data (D:)").
+class _QuickAccessPane extends StatefulWidget {
+  final FileController controller;
+  final bool isLocal;
+  const _QuickAccessPane(
+      {Key? key, required this.controller, required this.isLocal})
+      : super(key: key);
+
+  @override
+  State<_QuickAccessPane> createState() => _QuickAccessPaneState();
+}
+
+class _QuickAccessPaneState extends State<_QuickAccessPane> {
+  final _drives = RxList<Entry>();
+  StreamSubscription? _dirSub;
+  Timer? _retry;
+  bool _loading = false;
+  int _attempts = 0;
+
+  FileController get c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // Drives are fetched once the first directory has been shown, so the
+    // request never races the initial home directory response.
+    _dirSub = c.directory.listen((dir) {
+      if (_drives.isEmpty && dir.path.isNotEmpty) _scheduleLoad(Duration.zero);
+    });
+    if (c.directory.value.path.isNotEmpty) _scheduleLoad(Duration.zero);
+  }
+
+  @override
+  void dispose() {
+    _dirSub?.cancel();
+    _retry?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleLoad(Duration delay) {
+    _retry?.cancel();
+    _retry = Timer(delay, _loadDrives);
+  }
+
+  Future<void> _loadDrives() async {
+    if (!mounted || _loading || !c.options.value.isWindows) return;
+    _loading = true;
+    try {
+      final fd = await c.fileFetcher.fetchDirectory("/", widget.isLocal, false);
+      _drives.value = fd.entries.where((e) => e.isDrive).toList();
+    } catch (e) {
+      debugPrint("quick access: load drives failed: $e");
+      if (_attempts++ < 5) _scheduleLoad(const Duration(seconds: 2));
+    } finally {
+      _loading = false;
+    }
+  }
+
+  String _norm(String p) {
+    var v = p.trim();
+    if (c.options.value.isWindows) {
+      v = v.replaceAll('/', '\').toLowerCase();
+      while (v.length > 3 && v.endsWith('\')) {
+        v = v.substring(0, v.length - 1);
+      }
+    } else {
+      while (v.length > 1 && v.endsWith('/')) {
+        v = v.substring(0, v.length - 1);
+      }
+    }
+    return v;
+  }
+
+  List<(String, IconData, String)> _folders() {
+    final home = c.homePath;
+    if (home.isEmpty) return [];
+    final win = c.options.value.isWindows;
+    final sep = win ? '\' : '/';
+    String join(String name) =>
+        home.endsWith(sep) ? '$home$name' : '$home$sep$name';
+    return [
+      ('Home', Icons.home_rounded, home),
+      ('Desktop', Icons.desktop_windows_rounded, join('Desktop')),
+      ('Documents', Icons.description_rounded, join('Documents')),
+      ('Downloads', Icons.download_rounded, join('Downloads')),
+      ('Pictures', Icons.image_rounded, join('Pictures')),
+      ('Music', Icons.music_note_rounded, join('Music')),
+      ('Videos', Icons.movie_rounded, join('Videos')),
+    ];
+  }
+
+  Widget _header(BuildContext context, String text, {Widget? trailing}) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            translate(text),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ),
+        if (trailing != null) trailing,
+      ],
+    ).paddingOnly(left: 12, right: 4, top: 12, bottom: 4);
+  }
+
+  Widget _item(BuildContext context,
+      {required Widget icon,
+      required String label,
+      required String path,
+      required String current}) {
+    final scheme = Theme.of(context).colorScheme;
+    final selected = path.isNotEmpty && _norm(path) == current;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      child: Material(
+        color: selected ? scheme.secondaryContainer : Colors.transparent,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            c.selectedItems.clear();
+            c.openDirectory(path);
+          },
+          child: Tooltip(
+            message: path,
+            waitDuration: const Duration(milliseconds: 800),
+            child: Row(
+              children: [
+                SizedBox(width: 20, height: 20, child: Center(child: icon)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13,
+                        color: selected
+                            ? scheme.onSecondaryContainer
+                            : Theme.of(context).textTheme.bodyMedium?.color),
+                  ),
+                ),
+              ],
+            ).paddingSymmetric(horizontal: 12, vertical: 7),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final iconColor = Theme.of(context).colorScheme.primary;
+    return Container(
+      width: 190,
+      margin: const EdgeInsets.only(right: 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Obx(() {
+        final current = _norm(c.directory.value.path);
+        final drives = _drives.toList();
+        return ListView(
+          padding: const EdgeInsets.only(bottom: 8),
+          children: [
+            _header(context, 'Quick access'),
+            ..._folders().map((f) => _item(context,
+                icon: Icon(f.$2, size: 18, color: iconColor),
+                label: translate(f.$1),
+                path: f.$3,
+                current: current)),
+            if (c.options.value.isWindows) ...[
+              _header(context, 'This PC',
+                  trailing: IconButton(
+                    tooltip: translate('Refresh'),
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 16,
+                    icon: const Icon(Icons.refresh_rounded),
+                    onPressed: () {
+                      _attempts = 0;
+                      _scheduleLoad(Duration.zero);
+                    },
+                  )),
+              ...drives.map((d) => _item(context,
+                  icon: Image(
+                      image: iconHardDrive,
+                      width: 18,
+                      height: 18,
+                      fit: BoxFit.contain,
+                      color: iconColor),
+                  label: d.displayName,
+                  path: '${d.name}\',
+                  current: current)),
+            ],
+          ],
+        );
+      }),
+    );
+  }
 }

@@ -478,6 +478,8 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
   // the user has opted into multi-edge docking with nearest-edge snap.
   // Kept in sync after settings-triggered rebuilds.
   final _multiEdgeEnabled = false.obs;
+  // RustDesk Remote: secondary toolbar menus are collapsed behind "More".
+  final _moreExpanded = false.obs;
   final _dockingOptionsInitialized = false.obs;
   bool _pendingDockingOptionSync = false;
   int _dockingOptionSyncSerial = 0;
@@ -802,9 +804,11 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
 
   Widget _buildToolbar(
       BuildContext context, _ToolbarEdge edge, bool isHorizontal) {
-    final List<Widget> toolbarItems = [];
-    toolbarItems.add(_PinMenu(state: widget.state));
-    toolbarItems.add(Obx(() {
+    // RustDesk Remote: only "File transfer" and "Display" stay visible; every
+    // other menu lives behind the "More" toggle.
+    final List<Widget> moreItems = [];
+    moreItems.add(_PinMenu(state: widget.state));
+    moreItems.add(Obx(() {
       final privacyModeState = PrivacyModeState.find(widget.id);
       if ((privacyModeState.isEmpty ||
               allowDisplaySwitchInPrivacyMode(pi, privacyModeState.value)) &&
@@ -816,10 +820,10 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       }
     }));
     if (!isWebDesktop) {
-      toolbarItems.add(_MobileActionMenu(ffi: widget.ffi));
+      moreItems.add(_MobileActionMenu(ffi: widget.ffi));
     }
 
-    toolbarItems.add(Obx(() {
+    moreItems.add(Obx(() {
       final privacyModeState = PrivacyModeState.find(widget.id);
       if ((privacyModeState.isEmpty ||
               allowDisplaySwitchInPrivacyMode(pi, privacyModeState.value)) &&
@@ -834,24 +838,49 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       }
     }));
 
-    toolbarItems
+    moreItems
         .add(_ControlMenu(id: widget.id, ffi: widget.ffi, state: widget.state));
+    // Do not show keyboard for camera connection type.
+    if (widget.ffi.connType == ConnType.defaultConn) {
+      moreItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
+    }
+    moreItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
+    if (!isWeb) {
+      moreItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
+    }
+    if (!isWeb) moreItems.add(_RecordMenu());
+    moreItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
+
+    final List<Widget> toolbarItems = [];
+    if (widget.ffi.connType == ConnType.defaultConn && isDesktop) {
+      toolbarItems.add(_FileTransferButton(id: widget.id, ffi: widget.ffi));
+    }
     toolbarItems.add(_DisplayMenu(
       id: widget.id,
       ffi: widget.ffi,
       state: widget.state,
       setFullscreen: _setFullscreen,
     ));
-    // Do not show keyboard for camera connection type.
-    if (widget.ffi.connType == ConnType.defaultConn) {
-      toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
-    }
-    toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
-    if (!isWeb) {
-      toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
-    }
-    if (!isWeb) toolbarItems.add(_RecordMenu());
-    toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
+    toolbarItems.add(Obx(() => _IconMenuButton(
+          icon: Center(
+              child: Icon(
+                  _moreExpanded.value
+                      ? Icons.chevron_left_rounded
+                      : Icons.more_horiz_rounded,
+                  color: Colors.white,
+                  size: 20)),
+          tooltip: _moreExpanded.value ? 'Close' : 'More',
+          color: _ToolbarTheme.blueColor,
+          hoverColor: _ToolbarTheme.hoverBlueColor,
+          onPressed: () => _moreExpanded.toggle(),
+        )));
+    toolbarItems.add(Obx(() => _moreExpanded.value
+        ? Flex(
+            direction: isHorizontal ? Axis.horizontal : Axis.vertical,
+            mainAxisSize: MainAxisSize.min,
+            children: moreItems,
+          )
+        : const Offstage()));
     final toolbarBorderRadius = BorderRadius.all(Radius.circular(4.0));
     // innerAxis: how the toolbar icons themselves flow.
     // outerAxis: how the toolbar block and the handle stack against each other
@@ -2967,6 +2996,34 @@ class _VoiceCallMenu extends StatelessWidget {
       onPressed: () => bind.sessionCloseVoiceCall(sessionId: ffi.sessionId),
       color: _ToolbarTheme.redColor,
       hoverColor: _ToolbarTheme.hoverRedColor,
+    );
+  }
+}
+
+/// RustDesk Remote: one-click file transfer to the peer of this session.
+class _FileTransferButton extends StatelessWidget {
+  final String id;
+  final FFI ffi;
+  const _FileTransferButton({Key? key, required this.id, required this.ffi})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return _IconMenuButton(
+      icon: const Center(
+          child: Icon(Icons.folder_copy_rounded, color: Colors.white, size: 18)),
+      tooltip: 'Transfer file',
+      color: _ToolbarTheme.blueColor,
+      hoverColor: _ToolbarTheme.hoverBlueColor,
+      onPressed: () {
+        final connToken = bind.sessionGetConnToken(sessionId: ffi.sessionId);
+        connect(context, id,
+            loginMethod: bind.sessionGetCommonSync(
+                    sessionId: ffi.sessionId, key: 'login_method', param: '') ??
+                '',
+            isFileTransfer: true,
+            connToken: connToken);
+      },
     );
   }
 }

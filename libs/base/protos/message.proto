@@ -371,6 +371,8 @@ message FileEntry {
   bool is_hidden = 3;
   uint64 size = 4;
   uint64 modified_time = 5;
+  // RustDesk Remote: volume label for drive entries, e.g. "Data" or "Local Disk".
+  string label = 6;
 }
 
 message FileDirectory {

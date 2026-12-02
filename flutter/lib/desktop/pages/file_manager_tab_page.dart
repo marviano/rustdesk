@@ -104,8 +104,16 @@ class _FileManagerTabPageState extends State<FileManagerTabPage> {
         reloadCurrentWindow();
       }
     });
-    Future.delayed(Duration.zero, () {
-      restoreWindowPosition(WindowType.FileTransfer, windowId: windowId());
+    Future.delayed(Duration.zero, () async {
+      await restoreWindowPosition(WindowType.FileTransfer,
+          windowId: windowId());
+      // RustDesk Remote: file transfer always opens maximized (full screen
+      // work area, title bar and taskbar stay visible).
+      try {
+        await WindowController.fromWindowId(windowId()).maximize();
+      } catch (e) {
+        debugPrint("maximize file transfer window: $e");
+      }
     });
   }
 

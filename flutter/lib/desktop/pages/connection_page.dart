@@ -189,7 +189,11 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
 
 /// Connection page for connecting to a remote peer.
 class ConnectionPage extends StatefulWidget {
-  const ConnectionPage({Key? key}) : super(key: key);
+  const ConnectionPage({Key? key, this.leading}) : super(key: key);
+
+  /// RustDesk Remote: card shown left of "Control Remote Desktop" (this
+  /// device's ID and password), replacing the old left side pane.
+  final Widget? leading;
 
   @override
   State<ConnectionPage> createState() => _ConnectionPageState();
@@ -310,7 +314,12 @@ class _ConnectionPageState extends State<ConnectionPage>
             child: Column(
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (widget.leading != null) ...[
+                  widget.leading!,
+                  const SizedBox(width: 12),
+                ],
                 Flexible(child: _buildRemoteIDTextField(context)),
               ],
             ).marginOnly(top: 22),

@@ -50,6 +50,51 @@ pub fn update_next_job_id(id: i32) {
     NEXT_JOB_ID.store(id, Ordering::SeqCst);
 }
 
+/// RustDesk Remote: label shown for a drive like Windows Explorer does, e.g.
+/// "Data" or, when the volume has no name, "Local Disk" / "USB Drive".
+/// Network and optical drives are not queried (that can block for a long time).
+#[cfg(windows)]
+fn drive_label(name: &str) -> String {
+    use winapi::um::fileapi::{GetDriveTypeW, GetVolumeInformationW};
+    use winapi::um::winbase::{DRIVE_CDROM, DRIVE_FIXED, DRIVE_REMOTE, DRIVE_REMOVABLE};
+    let root: Vec<u16> = format!("{}\\", name)
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let kind = unsafe { GetDriveTypeW(root.as_ptr()) };
+    let fallback = match kind {
+        DRIVE_FIXED => "Local Disk",
+        DRIVE_REMOVABLE => "USB Drive",
+        DRIVE_REMOTE => "Network Drive",
+        DRIVE_CDROM => "CD Drive",
+        _ => "",
+    };
+    if kind == DRIVE_REMOTE || kind == DRIVE_CDROM {
+        return fallback.to_owned();
+    }
+    let mut buf = [0u16; 261];
+    let ok = unsafe {
+        GetVolumeInformationW(
+            root.as_ptr(),
+            buf.as_mut_ptr(),
+            buf.len() as u32,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if ok != 0 {
+        let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        let label = String::from_utf16_lossy(&buf[..len]).trim().to_owned();
+        if !label.is_empty() {
+            return label;
+        }
+    }
+    fallback.to_owned()
+}
+
 pub fn read_dir(path: &Path, include_hidden: bool) -> ResultType<FileDirectory> {
     #[cfg(any(target_os = "android", test))]
     if android::is_path(path) {
@@ -68,9 +113,11 @@ pub fn read_dir(path: &Path, include_hidden: bool) -> ResultType<FileDirectory> 
                     "{}:",
                     std::char::from_u32('A' as u32 + i as u32).unwrap_or('A')
                 );
+                let label = drive_label(&name);
                 dir.entries.push(FileEntry {
                     name,
                     entry_type: FileType::DirDrive.into(),
+                    label,
                     ..Default::default()
                 });
             }

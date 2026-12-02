@@ -59,6 +59,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
+    final isOutgoingOnly = bind.isOutgoingOnly();
+    // RustDesk Remote: no left side pane; this device's ID/password card sits
+    // on the same row as "Control Remote Desktop".
+    if (!isIncomingOnly && !isOutgoingOnly) {
+      return _buildBlock(child: buildRightPane(context));
+    }
     return _buildBlock(
         child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,6 +74,38 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
       ],
     ));
+  }
+
+  /// Compact card with this device's ID and password (and any warning cards
+  /// such as "service is not running"), styled like the connect card.
+  Widget buildYourDesktopCard(BuildContext context) {
+    return ChangeNotifierProvider.value(
+      value: gFFI.serverModel,
+      child: Container(
+        width: 300,
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+        decoration: BoxDecoration(
+            borderRadius: const BorderRadius.all(Radius.circular(13)),
+            border: Border.all(color: Theme.of(context).colorScheme.background)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            buildPresetPasswordWarning(),
+            Text(
+              translate("Your Desktop"),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.merge(const TextStyle(height: 1)),
+            ).marginOnly(bottom: 6),
+            buildIDBoard(context, compact: true),
+            buildPasswordBoard(context, compact: true),
+            Obx(() => buildHelpCards(stateGlobal.updateUrl.value)),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildBlock({required Widget child}) {
@@ -181,14 +219,19 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   buildRightPane(BuildContext context) {
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
-      child: ConnectionPage(),
+      child: ConnectionPage(
+          leading: bind.isIncomingOnly() || bind.isOutgoingOnly()
+              ? null
+              : buildYourDesktopCard(context)),
     );
   }
 
-  buildIDBoard(BuildContext context) {
+  buildIDBoard(BuildContext context, {bool compact = false}) {
     final model = gFFI.serverModel;
     return Container(
-      margin: const EdgeInsets.only(left: 20, right: 11),
+      margin: compact
+          ? const EdgeInsets.only(right: 0)
+          : const EdgeInsets.only(left: 20, right: 11),
       height: 57,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -234,6 +277,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                       child: TextFormField(
                         controller: model.serverId,
                         readOnly: true,
+                        // RustDesk Remote: a single click copies the ID.
+                        onTap: () {
+                          Clipboard.setData(ClipboardData(
+                              text: model.serverId.text.replaceAll(' ', '')));
+                          showToast(translate("Copied"));
+                        },
+                        mouseCursor: SystemMouseCursors.click,
                         decoration: InputDecoration(
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.only(top: 10, bottom: 10),
@@ -278,24 +328,27 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
-  buildPasswordBoard(BuildContext context) {
+  buildPasswordBoard(BuildContext context, {bool compact = false}) {
     return ChangeNotifierProvider.value(
         value: gFFI.serverModel,
         child: Consumer<ServerModel>(
           builder: (context, model, child) {
-            return buildPasswordBoard2(context, model);
+            return buildPasswordBoard2(context, model, compact: compact);
           },
         ));
   }
 
-  buildPasswordBoard2(BuildContext context, ServerModel model) {
+  buildPasswordBoard2(BuildContext context, ServerModel model,
+      {bool compact = false}) {
     RxBool refreshHover = false.obs;
     RxBool editHover = false.obs;
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
     final showOneTime = model.approveMode != 'click' &&
         model.verificationMethod != kUsePermanentPassword;
     return Container(
-      margin: EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
+      margin: compact
+          ? const EdgeInsets.only(top: 6, bottom: 6)
+          : const EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
