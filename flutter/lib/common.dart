@@ -2935,10 +2935,44 @@ bool isRunningInPortableMode() {
   return bool.hasEnvironment(kEnvPortableExecutable);
 }
 
+// RustDesk Remote: one window at a time. The main window (device list) hides
+// while a session window is open and comes back when the last one closes. It
+// stays registered as active while hidden, so the app does not quit.
+bool _mainAutoHidden = false;
+int _lastSessionWindowCount = 0;
+
+Future<void> _syncMainWindowWithSessions() async {
+  if (!isDesktop) return;
+  final active = rustDeskWinManager.getActiveWindows();
+  final sessions = active.where((id) => id != kMainWindowId).length;
+  try {
+    if (sessions > _lastSessionWindowCount &&
+        active.contains(kMainWindowId)) {
+      // A new session window opened: hide the device list.
+      _mainAutoHidden = true;
+      await windowManager.hide();
+    } else if (sessions == 0 && _mainAutoHidden) {
+      // Last session closed: bring the device list back.
+      _mainAutoHidden = false;
+      if (stateGlobal.isMinimized) {
+        await windowManager.restore();
+      }
+      await windowManager.show();
+      await windowManager.focus();
+    }
+  } catch (e) {
+    debugPrint("sync main window with sessions: $e");
+  }
+  _lastSessionWindowCount = sessions;
+}
+
 /// Window status callback
 Future<void> onActiveWindowChanged() async {
   print(
       "[MultiWindowHandler] active window changed: ${rustDeskWinManager.getActiveWindows()}");
+  if (rustDeskWinManager.getActiveWindows().isNotEmpty) {
+    await _syncMainWindowWithSessions();
+  }
   if (rustDeskWinManager.getActiveWindows().isEmpty) {
     // close all sub windows
     try {
