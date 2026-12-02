@@ -1058,6 +1058,10 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
 }
 
 pub fn check_software_update() {
+    // RustDesk Remote: updates are handled by the launcher; no update prompt.
+    if true {
+        return;
+    }
     if is_custom_client() {
         return;
     }

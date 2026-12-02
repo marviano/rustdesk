@@ -187,6 +187,12 @@ fn start_auto_update_check_(rx_msg: Receiver<UpdateMsg>) {
 }
 
 fn check_update(manually: bool) -> ResultType<()> {
+    // RustDesk Remote: updates come from the "RustDesk Remote" launcher (custom
+    // build). Never replace this build with the official release.
+    let _ = manually;
+    if true {
+        return Ok(());
+    }
     // On macOS, auto-update is handled by check_update_as_root() in the service process.
     // The shared check_update() path is only used for manual update checks from the GUI.
     #[cfg(target_os = "macos")]
