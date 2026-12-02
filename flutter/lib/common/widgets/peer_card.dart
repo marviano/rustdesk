@@ -148,7 +148,8 @@ class _PeerCardState extends State<_PeerCard>
       children: [
         Container(
             decoration: BoxDecoration(
-              color: str2color('${peer.id}${peer.platform}', 0x7f),
+              // RustDesk Remote: neutral "screen" instead of a hashed color.
+              color: MyTheme.screenTop,
               borderRadius: isPortrait
                   ? BorderRadius.circular(_tileRadius)
                   : BorderRadius.only(
@@ -305,19 +306,20 @@ class _PeerCardState extends State<_PeerCard>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Expanded(
-                  child: Container(
-                    color: str2color('${peer.id}${peer.platform}', 0x7f),
+                  child: _MonitorScreen(
+                    online: peer.online,
                     child: Row(
                       children: [
                         Expanded(
                           child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(6),
+                              Opacity(
+                                opacity: 0.72,
                                 child:
-                                    getPlatformImage(peer.platform, size: 60),
-                              ),
+                                    getPlatformImage(peer.platform, size: 28),
+                              ).marginOnly(bottom: 8),
                               Row(
                                 children: [
                                   Expanded(
@@ -327,7 +329,9 @@ class _PeerCardState extends State<_PeerCard>
                                       child: Text(
                                         name,
                                         style: const TextStyle(
-                                            color: Colors.white70,
+                                            color: Color(0xB3EDEDED),
+                                            fontFamily: 'Consolas',
+                                            fontFamilyFallback: const ['Cascadia Mono', 'Courier New'],
                                             fontSize: 12),
                                         textAlign: TextAlign.center,
                                         overflow: TextOverflow.ellipsis,
@@ -355,7 +359,7 @@ class _PeerCardState extends State<_PeerCard>
                                   ],
                                 ),
                             ],
-                          ).paddingOnly(top: 4.0, left: 4.0, right: 4.0),
+                          ).paddingSymmetric(horizontal: 8),
                         ),
                       ],
                     ),
@@ -1483,7 +1487,9 @@ Widget getOnline(double rightPadding, bool online) {
       child: Padding(
           padding: EdgeInsets.fromLTRB(0, 4, rightPadding, 4),
           child: CircleAvatar(
-              radius: 3, backgroundColor: online ? Colors.green : kColorWarn)));
+              radius: 4,
+              backgroundColor:
+                  online ? MyTheme.online : MyTheme.gMutedDark)));
 }
 
 Widget build_more(BuildContext context,
@@ -1606,4 +1612,65 @@ void connectInPeerTab(BuildContext context, Peer peer, PeerTabIndex tab,
       isViewCamera: isViewCamera,
       isTcpTunneling: isTcpTunneling,
       isRDP: isRDP);
+}
+
+
+/// RustDesk Remote: the device card header drawn as a small monitor, a dark
+/// screen with a hairline bezel on a stand. Online devices get a faint accent
+/// glow line at the bottom of the screen, the only color on the card.
+class _MonitorScreen extends StatelessWidget {
+  final bool online;
+  final Widget child;
+  const _MonitorScreen({Key? key, required this.online, required this.child})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final frame = isDark ? MyTheme.gRaisedDark : MyTheme.gRaisedLight;
+    final stand = isDark ? const Color(0xFF2E2E31) : const Color(0xFFD9D9DC);
+    return Container(
+      color: frame,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Column(
+        children: [
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFF3A3A3E), width: 2),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [MyTheme.screenTop, MyTheme.screenBottom],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned.fill(child: child),
+                  if (online)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 0,
+                      height: 2,
+                      child: Container(color: MyTheme.online.withOpacity(0.6)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          Container(width: 20, height: 6, color: stand),
+          Container(
+            width: 48,
+            height: 4,
+            decoration: BoxDecoration(
+              color: stand,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ).marginOnly(bottom: 8),
+        ],
+      ),
+    );
+  }
 }

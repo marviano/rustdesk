@@ -167,10 +167,10 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
   final Color? divider;
 
   static final light = ColorThemeExtension(
-    border: Color(0xFFCCCCCC),
+    border: Color(0x1F171717),
     border2: Color(0xFFBBBBBB),
     border3: Colors.black26,
-    highlight: Color(0xFFE5E5E5),
+    highlight: Color(0xFFEDEDEF),
     drag_indicator: Colors.grey[800],
     shadow: Colors.black,
     errorBannerBg: Color(0xFFFDEEEB),
@@ -181,10 +181,10 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
   );
 
   static final dark = ColorThemeExtension(
-    border: Color(0xFF555555),
+    border: Color(0x1FEDEDED),
     border2: Color(0xFFE5E5E5),
     border3: Colors.white24,
-    highlight: Color(0xFF3F3F3F),
+    highlight: Color(0xFF2A2A2D),
     drag_indicator: Colors.grey,
     shadow: Colors.grey,
     errorBannerBg: Color(0xFF470F2D),
@@ -260,6 +260,27 @@ class MyTheme {
   static const Color dark = Colors.black87;
   static const Color button = Color(0xFF2C8CFF);
   static const Color hoverBorder = Color(0xFF999999);
+
+  // RustDesk Remote: graphite neutral ramp (unslop tokens) + one accent.
+  static const Color gDeepDark = Color(0xFF0F0F10);
+  static const Color gPageDark = Color(0xFF141415);
+  static const Color gCardDark = Color(0xFF19191B);
+  static const Color gRaisedDark = Color(0xFF232325);
+  static const Color gTextDark = Color(0xFFEDEDED);
+  static const Color gText2Dark = Color(0xFFA1A1A6);
+  static const Color gMutedDark = Color(0xFF85858B);
+  static const Color gPageLight = Color(0xFFFAFAFA);
+  static const Color gCardLight = Color(0xFFFFFFFF);
+  static const Color gRaisedLight = Color(0xFFF4F4F5);
+  static const Color gTextLight = Color(0xFF171717);
+  static const Color gText2Light = Color(0xFF525252);
+  static const Color gMutedLight = Color(0xFF737373);
+  static const Color hairlineDark = Color(0x14EDEDED);
+  static const Color hairlineLight = Color(0x14171717);
+  static const Color online = Color(0xFF4CC38A);
+  // Device "screen" in peer cards: a dark monitor in both themes.
+  static const Color screenTop = Color(0xFF2B2B2E);
+  static const Color screenBottom = Color(0xFF1F1F22);
 
   // ListTile
   static const ListTileThemeData listTileTheme = ListTileThemeData(
@@ -373,42 +394,47 @@ class MyTheme {
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
-    hoverColor: Color.fromARGB(255, 224, 224, 224),
-    scaffoldBackgroundColor: Colors.white,
-    dialogBackgroundColor: Colors.white,
+    hoverColor: Color(0xFFEDEDEF),
+    scaffoldBackgroundColor: gPageLight,
+    dialogBackgroundColor: gCardLight,
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
     dialogTheme: DialogTheme(
-      elevation: 15,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18.0),
-        side: BorderSide(
-          width: 1,
-          color: grayBg,
-        ),
+        borderRadius: BorderRadius.circular(16.0),
+        side: BorderSide(width: 1, color: hairlineLight),
       ),
     ),
     scrollbarTheme: scrollbarTheme,
     inputDecorationTheme: isDesktop
         ? InputDecorationTheme(
-            fillColor: grayBg,
+            fillColor: gRaisedLight,
             filled: true,
             isDense: true,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: hairlineLight),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: hairlineLight),
             ),
           )
         : null,
     textTheme: const TextTheme(
-        titleLarge: TextStyle(fontSize: 19, color: Colors.black87),
-        titleSmall: TextStyle(fontSize: 14, color: Colors.black87),
-        bodySmall: TextStyle(fontSize: 12, color: Colors.black87, height: 1.25),
-        bodyMedium:
-            TextStyle(fontSize: 14, color: Colors.black87, height: 1.25),
-        labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
-    cardColor: grayBg,
-    hintColor: Color(0xFFAAAAAA),
+        titleLarge: TextStyle(
+            fontSize: 18, fontWeight: FontWeight.w500, color: gTextLight),
+        titleSmall: TextStyle(fontSize: 14, color: gTextLight),
+        bodySmall: TextStyle(fontSize: 12, color: gText2Light, height: 1.33),
+        bodyMedium: TextStyle(fontSize: 14, color: gTextLight, height: 1.43),
+        labelLarge: TextStyle(fontSize: 14.0, fontWeight: FontWeight.w500)),
+    cardColor: gRaisedLight,
+    hintColor: gMutedLight,
+    dividerColor: hairlineLight,
+    dividerTheme: DividerThemeData(color: hairlineLight, thickness: 1),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.black87,
@@ -431,15 +457,20 @@ class MyTheme {
       style: ElevatedButton.styleFrom(
         backgroundColor: MyTheme.accent,
         foregroundColor: Colors.white,
-        shape: const StadiumBorder(),
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10.0),
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: grayBg,
-        foregroundColor: Colors.black87,
+        backgroundColor: gRaisedLight,
+        foregroundColor: gTextLight,
+        side: BorderSide(color: hairlineLight),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8.0),
+          borderRadius: BorderRadius.circular(10.0),
         ),
       ),
     ),
@@ -449,20 +480,34 @@ class MyTheme {
     listTileTheme: listTileTheme,
     menuBarTheme: MenuBarThemeData(
         style:
-            MenuStyle(backgroundColor: MaterialStatePropertyAll(Colors.white))),
+            MenuStyle(backgroundColor: MaterialStatePropertyAll(gCardLight))),
     colorScheme: ColorScheme.fromSeed(
-        seedColor: accent,
-        brightness: Brightness.light,
-        primary: accent,
-        background: grayBg),
+      seedColor: accent,
+      brightness: Brightness.light,
+      primary: accent,
+      onPrimary: Colors.white,
+      background: gRaisedLight,
+      surface: gCardLight,
+      onSurface: gTextLight,
+      onSurfaceVariant: gText2Light,
+      surfaceTint: Colors.transparent,
+      surfaceContainerLowest: gCardLight,
+      surfaceContainerLow: gRaisedLight,
+      surfaceContainer: gRaisedLight,
+      surfaceContainerHigh: Color(0xFFEDEDEF),
+      surfaceContainerHighest: Color(0xFFE6E6E8),
+      secondaryContainer: Color(0xFFE6E6E8),
+      onSecondaryContainer: gTextLight,
+      outline: Color(0x29171717),
+      outlineVariant: hairlineLight,
+    ),
     popupMenuTheme: PopupMenuThemeData(
-        color: Colors.white,
+        color: gCardLight,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
         shape: RoundedRectangleBorder(
-          side: BorderSide(
-              color: (isDesktop || isWebDesktop)
-                  ? Color(0xFFECECEC)
-                  : Colors.transparent),
-          borderRadius: BorderRadius.all(Radius.circular(8.0)),
+          side: BorderSide(color: hairlineLight),
+          borderRadius: BorderRadius.all(Radius.circular(12.0)),
         )),
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
@@ -473,45 +518,48 @@ class MyTheme {
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
-    hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF18191E),
-    dialogBackgroundColor: Color(0xFF18191E),
+    hoverColor: Color(0xFF2A2A2D),
+    scaffoldBackgroundColor: gPageDark,
+    dialogBackgroundColor: gCardDark,
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
     dialogTheme: DialogTheme(
-      elevation: 15,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18.0),
-        side: BorderSide(
-          width: 1,
-          color: Color(0xFF24252B),
-        ),
+        borderRadius: BorderRadius.circular(16.0),
+        side: BorderSide(width: 1, color: hairlineDark),
       ),
     ),
     scrollbarTheme: scrollbarThemeDark,
     inputDecorationTheme: (isDesktop || isWebDesktop)
         ? InputDecorationTheme(
-            fillColor: Color(0xFF24252B),
+            fillColor: gRaisedDark,
             filled: true,
             isDense: true,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: hairlineDark),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: hairlineDark),
             ),
           )
         : null,
     textTheme: const TextTheme(
-      titleLarge: TextStyle(fontSize: 19),
-      titleSmall: TextStyle(fontSize: 14),
-      bodySmall: TextStyle(fontSize: 12, height: 1.25),
-      bodyMedium: TextStyle(fontSize: 14, height: 1.25),
-      labelLarge: TextStyle(
-        fontSize: 16.0,
-        fontWeight: FontWeight.bold,
-        color: accent80,
-      ),
+      titleLarge: TextStyle(
+          fontSize: 18, fontWeight: FontWeight.w500, color: gTextDark),
+      titleSmall: TextStyle(fontSize: 14, color: gTextDark),
+      bodySmall: TextStyle(fontSize: 12, color: gText2Dark, height: 1.33),
+      bodyMedium: TextStyle(fontSize: 14, color: gTextDark, height: 1.43),
+      labelLarge: TextStyle(fontSize: 14.0, fontWeight: FontWeight.w500),
     ),
-    cardColor: Color(0xFF24252B),
+    cardColor: gRaisedDark,
+    hintColor: gMutedDark,
+    dividerColor: hairlineDark,
+    dividerTheme: DividerThemeData(color: hairlineDark, thickness: 1),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.white70,
@@ -538,17 +586,21 @@ class MyTheme {
         foregroundColor: Colors.white,
         disabledForegroundColor: Colors.white70,
         disabledBackgroundColor: Colors.white10,
-        shape: const StadiumBorder(),
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10.0),
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: Color(0xFF24252B),
-        side: BorderSide(color: Colors.white12, width: 0.5),
-        disabledForegroundColor: Colors.white70,
-        foregroundColor: Colors.white70,
+        backgroundColor: gRaisedDark,
+        side: BorderSide(color: hairlineDark),
+        disabledForegroundColor: gMutedDark,
+        foregroundColor: gTextDark,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8.0),
+          borderRadius: BorderRadius.circular(10.0),
         ),
       ),
     ),
@@ -558,17 +610,35 @@ class MyTheme {
     listTileTheme: listTileTheme,
     menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
-            backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
+            backgroundColor: MaterialStatePropertyAll(gDeepDark))),
     colorScheme: ColorScheme.fromSeed(
       seedColor: accent,
       brightness: Brightness.dark,
-      background: Color(0xFF24252B),
+      primary: accent,
+      onPrimary: Colors.white,
+      background: gCardDark,
+      surface: gCardDark,
+      onSurface: gTextDark,
+      onSurfaceVariant: gText2Dark,
+      surfaceTint: Colors.transparent,
+      surfaceContainerLowest: gDeepDark,
+      surfaceContainerLow: gCardDark,
+      surfaceContainer: gCardDark,
+      surfaceContainerHigh: gRaisedDark,
+      surfaceContainerHighest: Color(0xFF2A2A2D),
+      secondaryContainer: Color(0xFF2A2A2D),
+      onSecondaryContainer: gTextDark,
+      outline: Color(0x29EDEDED),
+      outlineVariant: hairlineDark,
     ),
     popupMenuTheme: PopupMenuThemeData(
+        color: gCardDark,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
         shape: RoundedRectangleBorder(
-      side: BorderSide(color: Colors.white24),
-      borderRadius: BorderRadius.all(Radius.circular(8.0)),
-    )),
+          side: BorderSide(color: hairlineDark),
+          borderRadius: BorderRadius.all(Radius.circular(12.0)),
+        )),
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.dark,

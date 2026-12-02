@@ -325,13 +325,14 @@ class ToolbarState {
 }
 
 class _ToolbarTheme {
-  static const Color blueColor = MyTheme.button;
-  static const Color hoverBlueColor = MyTheme.accent;
+  // RustDesk Remote: quiet graphite keys; the accent is kept for active state.
+  static const Color blueColor = Color(0xFF3A3A3E);
+  static const Color hoverBlueColor = Color(0xFF4A4A4F);
   static Color inactiveColor = Colors.grey[800]!;
   static Color hoverInactiveColor = Colors.grey[850]!;
 
-  static const Color redColor = Colors.redAccent;
-  static const Color hoverRedColor = Colors.red;
+  static const Color redColor = Color(0xFFE5484D);
+  static const Color hoverRedColor = Color(0xFFC93D42);
   // kMinInteractiveDimension
   static const double height = 20.0;
   static const double dividerHeight = 12.0;
@@ -870,8 +871,12 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
                   color: Colors.white,
                   size: 20)),
           tooltip: _moreExpanded.value ? 'Close' : 'More',
-          color: _ToolbarTheme.blueColor,
-          hoverColor: _ToolbarTheme.hoverBlueColor,
+          color: _moreExpanded.value
+              ? MyTheme.accent
+              : _ToolbarTheme.blueColor,
+          hoverColor: _moreExpanded.value
+              ? MyTheme.accent80
+              : _ToolbarTheme.hoverBlueColor,
           onPressed: () => _moreExpanded.toggle(),
         )));
     toolbarItems.add(Obx(() => _moreExpanded.value

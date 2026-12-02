@@ -83,22 +83,41 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       value: gFFI.serverModel,
       child: Container(
         width: 300,
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
         decoration: BoxDecoration(
-            borderRadius: const BorderRadius.all(Radius.circular(13)),
-            border: Border.all(color: Theme.of(context).colorScheme.background)),
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: const BorderRadius.all(Radius.circular(16)),
+            border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             buildPresetPasswordWarning(),
-            Text(
-              translate("Your Desktop"),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.merge(const TextStyle(height: 1)),
-            ).marginOnly(bottom: 6),
+            Row(
+              children: [
+                Text(
+                  translate("Your Desktop"),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.merge(const TextStyle(height: 1)),
+                ),
+                const SizedBox(width: 8),
+                // Signature: live status dot, same as on the device cards.
+                Obx(() {
+                  final ready =
+                      stateGlobal.svcStatus.value == SvcStatus.ready;
+                  return Tooltip(
+                    message: translate(ready ? 'Ready' : 'Not ready'),
+                    child: CircleAvatar(
+                        radius: 4,
+                        backgroundColor:
+                            ready ? MyTheme.online : MyTheme.gMutedDark),
+                  );
+                }),
+              ],
+            ).marginOnly(bottom: 8),
             buildIDBoard(context, compact: true),
             buildPasswordBoard(context, compact: true),
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value)),
@@ -237,13 +256,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Container(
-            width: 2,
-            decoration: const BoxDecoration(color: MyTheme.accent),
-          ).marginOnly(top: 5),
+          if (!compact)
+            Container(
+              width: 2,
+              decoration: const BoxDecoration(color: MyTheme.accent),
+            ).marginOnly(top: 5),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(left: 7),
+              padding: EdgeInsets.only(left: compact ? 0 : 7),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -289,7 +309,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           contentPadding: EdgeInsets.only(top: 10, bottom: 10),
                         ),
                         style: TextStyle(
-                          fontSize: 22,
+                          fontSize: compact ? 24 : 22,
+                          fontWeight: compact ? FontWeight.w500 : null,
+                          fontFamily: compact ? 'Consolas' : null,
+                          fontFamilyFallback: const ['Cascadia Mono'],
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ).workaroundFreezeLinuxMint(),
                     ),
@@ -353,14 +377,15 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Container(
-            width: 2,
-            height: 52,
-            decoration: BoxDecoration(color: MyTheme.accent),
-          ),
+          if (!compact)
+            Container(
+              width: 2,
+              height: 52,
+              decoration: BoxDecoration(color: MyTheme.accent),
+            ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(left: 7),
+              padding: EdgeInsets.only(left: compact ? 0 : 7),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

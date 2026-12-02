@@ -563,11 +563,12 @@ class _FileManagerViewState extends State<FileManagerView> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Container(
-                          width: 50,
-                          height: 50,
+                          width: 48,
+                          height: 48,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.all(Radius.circular(8)),
-                            color: MyTheme.accent,
+                            // RustDesk Remote: dark "screen" tile, no accent.
+                            borderRadius: BorderRadius.all(Radius.circular(12)),
+                            color: MyTheme.screenTop,
                           ),
                           padding: EdgeInsets.all(8.0),
                           child: FutureBuilder<String>(
