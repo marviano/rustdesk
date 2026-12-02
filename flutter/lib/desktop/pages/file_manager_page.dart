@@ -1963,8 +1963,8 @@ class _QuickAccessPaneState extends State<_QuickAccessPane> {
   String _norm(String p) {
     var v = p.trim();
     if (c.options.value.isWindows) {
-      v = v.replaceAll('/', '\').toLowerCase();
-      while (v.length > 3 && v.endsWith('\')) {
+      v = v.replaceAll('/', '\\').toLowerCase();
+      while (v.length > 3 && v.endsWith('\\')) {
         v = v.substring(0, v.length - 1);
       }
     } else {
@@ -1979,7 +1979,7 @@ class _QuickAccessPaneState extends State<_QuickAccessPane> {
     final home = c.homePath;
     if (home.isEmpty) return [];
     final win = c.options.value.isWindows;
-    final sep = win ? '\' : '/';
+    final sep = win ? '\\' : '/';
     String join(String name) =>
         home.endsWith(sep) ? '$home$name' : '$home$sep$name';
     return [
@@ -2095,7 +2095,7 @@ class _QuickAccessPaneState extends State<_QuickAccessPane> {
                       fit: BoxFit.contain,
                       color: iconColor),
                   label: d.displayName,
-                  path: '${d.name}\',
+                  path: '${d.name}\\',
                   current: current)),
             ],
           ],
