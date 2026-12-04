@@ -1,0 +1,4 @@
+# Nilai server pribadi dan hasil build (berisi nilai itu) tidak boleh masuk repo publik.
+config.local.ps1
+src/ServerConfig.g.cs
+dist/
