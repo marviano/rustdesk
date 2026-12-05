@@ -54,6 +54,11 @@ class DesktopTabPage extends StatefulWidget {
     bool? forceRelay,
   }) {
     try {
+      // The remote sub-window did this in DesktopRemoteScreen's constructor.
+      // Input source 1 hands every keystroke to the rdev grab loop, which is
+      // started here; without this call nothing typed reaches the peer.
+      bind.mainInitInputSource();
+      stateGlobal.getInputSource(force: true);
       final tabController = Get.find<DesktopTabController>();
       if (tabController.jumpToByKey(id)) {
         return;
