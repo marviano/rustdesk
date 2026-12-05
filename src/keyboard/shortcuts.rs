@@ -118,6 +118,9 @@ pub fn default_bindings() -> Vec<Binding> {
         Binding { action: action_id::TOGGLE_MUTE.into(),               mods: prefix(), key: "s".into() },
         Binding { action: action_id::TOGGLE_BLOCK_INPUT.into(),        mods: prefix(), key: "i".into() },
         Binding { action: action_id::TOGGLE_CHAT.into(),               mods: prefix(), key: "c".into() },
+        // Browser-style close: Ctrl/Cmd+W closes the active session tab. It is
+        // consumed locally, so it no longer reaches the remote machine.
+        Binding { action: action_id::CLOSE_TAB.into(),                 mods: vec![Modifier::Primary], key: "w".into() },
     ]
 }
 

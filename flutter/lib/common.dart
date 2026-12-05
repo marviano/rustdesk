@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
+import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/main.dart';
@@ -427,6 +428,8 @@ class MyTheme {
     textTheme: const TextTheme(
         titleLarge: TextStyle(
             fontSize: 18, fontWeight: FontWeight.w500, color: gTextLight),
+        titleMedium: TextStyle(
+            fontSize: 16, fontWeight: FontWeight.w500, color: gTextLight),
         titleSmall: TextStyle(fontSize: 14, color: gTextLight),
         bodySmall: TextStyle(fontSize: 12, color: gText2Light, height: 1.33),
         bodyMedium: TextStyle(fontSize: 14, color: gTextLight, height: 1.43),
@@ -448,7 +451,7 @@ class MyTheme {
             style: TextButton.styleFrom(
               splashFactory: NoSplash.splashFactory,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18.0),
+                borderRadius: BorderRadius.circular(10.0),
               ),
             ),
           )
@@ -551,6 +554,8 @@ class MyTheme {
     textTheme: const TextTheme(
       titleLarge: TextStyle(
           fontSize: 18, fontWeight: FontWeight.w500, color: gTextDark),
+      titleMedium: TextStyle(
+          fontSize: 16, fontWeight: FontWeight.w500, color: gTextDark),
       titleSmall: TextStyle(fontSize: 14, color: gTextDark),
       bodySmall: TextStyle(fontSize: 12, color: gText2Dark, height: 1.33),
       bodyMedium: TextStyle(fontSize: 14, color: gTextDark, height: 1.43),
@@ -575,7 +580,7 @@ class MyTheme {
               disabledForegroundColor: Colors.white70,
               foregroundColor: Colors.white70,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18.0),
+                borderRadius: BorderRadius.circular(10.0),
               ),
             ),
           )
@@ -818,6 +823,65 @@ Future<void> windowOnTop(int? id) async {
       ..focus()
       ..show();
     rustDeskWinManager.call(WindowType.Main, kWindowEventShow, {"id": id});
+  }
+}
+
+// RustDesk Remote: remote sessions run as tabs of the main window, so the
+// window a session acts on is driven by window_manager instead of a
+// sub-window's WindowController. `stateGlobal.windowId` is only set for
+// sub-windows, so a session hosted here reaches the main window.
+bool get isSessionInMainWindow => isDesktop && desktopType == DesktopType.main;
+
+Future<void> sessionWindowMinimize(int windowId) async {
+  if (isSessionInMainWindow) {
+    await windowManager.minimize();
+  } else {
+    await WindowController.fromWindowId(windowId).minimize();
+  }
+}
+
+Future<bool> sessionWindowIsMaximized(int windowId) async {
+  if (isSessionInMainWindow) {
+    return await windowManager.isMaximized();
+  }
+  return await WindowController.fromWindowId(windowId).isMaximized();
+}
+
+Future<void> sessionWindowUnmaximize(int windowId) async {
+  if (isSessionInMainWindow) {
+    await windowManager.unmaximize();
+  } else {
+    await WindowController.fromWindowId(windowId).unmaximize();
+  }
+}
+
+Future<Rect> sessionWindowGetFrame(int windowId) async {
+  if (isSessionInMainWindow) {
+    final position = await windowManager.getPosition(
+        ignoreDevicePixelRatio: _ignoreDevicePixelRatio);
+    final size = await windowManager.getSize(
+        ignoreDevicePixelRatio: _ignoreDevicePixelRatio);
+    return Rect.fromLTWH(position.dx, position.dy, size.width, size.height);
+  }
+  return await WindowController.fromWindowId(windowId).getFrame();
+}
+
+Future<void> sessionWindowSetFrame(int windowId, Rect frame) async {
+  if (isSessionInMainWindow) {
+    await windowManager.setPosition(frame.topLeft,
+        ignoreDevicePixelRatio: _ignoreDevicePixelRatio);
+    await windowManager.setSize(frame.size,
+        ignoreDevicePixelRatio: _ignoreDevicePixelRatio);
+  } else {
+    await WindowController.fromWindowId(windowId).setFrame(frame);
+  }
+}
+
+Future<void> sessionWindowSetFullscreen(int windowId, bool v) async {
+  if (isSessionInMainWindow) {
+    await windowManager.setFullScreen(v);
+  } else {
+    await WindowController.fromWindowId(windowId).setFullscreen(v);
   }
 }
 
@@ -2656,7 +2720,8 @@ connectMainDesktop(String id,
         connToken: connToken,
         forceRelay: forceRelay);
   } else {
-    await rustDeskWinManager.newRemoteDesktop(id,
+    // RustDesk Remote: the session becomes a tab of this window, next to Home.
+    DesktopTabPage.onAddRemote(id,
         loginMethod: loginMethod,
         password: password,
         isSharedPassword: isSharedPassword,
@@ -2935,44 +3000,10 @@ bool isRunningInPortableMode() {
   return bool.hasEnvironment(kEnvPortableExecutable);
 }
 
-// RustDesk Remote: one window at a time. The main window (device list) hides
-// while a session window is open and comes back when the last one closes. It
-// stays registered as active while hidden, so the app does not quit.
-bool _mainAutoHidden = false;
-int _lastSessionWindowCount = 0;
-
-Future<void> _syncMainWindowWithSessions() async {
-  if (!isDesktop) return;
-  final active = rustDeskWinManager.getActiveWindows();
-  final sessions = active.where((id) => id != kMainWindowId).length;
-  try {
-    if (sessions > _lastSessionWindowCount &&
-        active.contains(kMainWindowId)) {
-      // A new session window opened: hide the device list.
-      _mainAutoHidden = true;
-      await windowManager.hide();
-    } else if (sessions == 0 && _mainAutoHidden) {
-      // Last session closed: bring the device list back.
-      _mainAutoHidden = false;
-      if (stateGlobal.isMinimized) {
-        await windowManager.restore();
-      }
-      await windowManager.show();
-      await windowManager.focus();
-    }
-  } catch (e) {
-    debugPrint("sync main window with sessions: $e");
-  }
-  _lastSessionWindowCount = sessions;
-}
-
 /// Window status callback
 Future<void> onActiveWindowChanged() async {
   print(
       "[MultiWindowHandler] active window changed: ${rustDeskWinManager.getActiveWindows()}");
-  if (rustDeskWinManager.getActiveWindows().isNotEmpty) {
-    await _syncMainWindowWithSessions();
-  }
   if (rustDeskWinManager.getActiveWindows().isEmpty) {
     // close all sub windows
     try {

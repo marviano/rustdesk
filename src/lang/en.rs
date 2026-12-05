@@ -292,5 +292,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("api_server_empty_tip", "With API Server empty, your custom server defaults to HTTP. Contact your administrator to enable HTTPS."),
         ("android-logs-folder-tip", "Choose Android → media to store log files."),
         ("install-directory-not-empty-tip", "The selected folder is not empty. Installation may delete existing data. Consider choosing a different folder."),
+        ("hardware-codec-tip", "Uses your graphics card to encode and decode the video stream. It keeps the picture smooth and lowers CPU use. Turn it off if the remote view shows artefacts or does not start."),
     ].iter().cloned().collect();
 }

@@ -119,4 +119,11 @@ final List<Map<String, Object>> kDefaultShortcutBindings = [
       'mods': const ['primary', 'alt', 'shift'],
       'key': entry[1],
     },
+  // Browser-style close: Ctrl/Cmd+W closes the active session tab. It is
+  // consumed locally, so it no longer reaches the remote machine.
+  {
+    'action': kShortcutActionCloseTab,
+    'mods': const ['primary'],
+    'key': 'w',
+  },
 ];

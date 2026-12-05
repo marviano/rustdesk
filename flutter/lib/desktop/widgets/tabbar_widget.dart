@@ -203,6 +203,9 @@ class DesktopTabController {
     assert(onRemoved != null);
     if (key == null) {
       if (state.value.selected < state.value.tabs.length) {
+        // The main window keeps a non-closable Home tab, and a session that
+        // ends while Home is in front would otherwise take it out.
+        if (!state.value.tabs[state.value.selected].closable) return;
         remove(state.value.selected);
       }
     } else {
@@ -1091,14 +1094,18 @@ class _TabState extends State<_Tab> with RestorationMixin {
               ? MyTheme.tabbar(context).selectedTabIconColor
               : MyTheme.tabbar(context).unSelectedTabIconColor,
         ).paddingOnly(right: 5));
+    // Main-window labels are translated keys ("Home", "Settings"), except for
+    // the session tabs this build also keeps here, which carry a peer name.
+    final isFixedMainTab = widget.tabType == DesktopTabType.main &&
+        (widget.tabInfoKey == kTabLabelHomePage ||
+            widget.tabInfoKey == kTabLabelSettingPage);
     final labelWidget = Obx(() {
       return ConstrainedBox(
           constraints: BoxConstraints(maxWidth: widget.maxLabelWidth ?? 200),
           child: Tooltip(
-            message:
-                widget.tabType == DesktopTabType.main ? '' : widget.label.value,
+            message: isFixedMainTab ? '' : widget.label.value,
             child: Text(
-              widget.tabType == DesktopTabType.main
+              isFixedMainTab
                   ? translate(widget.label.value)
                   : widget.label.value,
               textAlign: TextAlign.center,

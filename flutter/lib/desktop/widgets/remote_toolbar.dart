@@ -14,7 +14,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:debounce_throttle/debounce_throttle.dart';
-import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:window_size/window_size.dart' as window_size;
 
 import '../../common.dart';
@@ -503,8 +502,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
 
   triggerAutoHide() => _debouncerHide.value = _debouncerHide.value + 1;
 
-  void _minimize() async =>
-      await WindowController.fromWindowId(windowId).minimize();
+  void _minimize() async => await sessionWindowMinimize(windowId);
 
   Future<void> _syncDockingOptions({required bool force}) async {
     final syncSerial = ++_dockingOptionSyncSerial;
@@ -1413,7 +1411,7 @@ class ScreenAdjustor {
 
   Future<bool?> isWindowMaximized() async {
     try {
-      return await WindowController.fromWindowId(windowId).isMaximized();
+      return await sessionWindowIsMaximized(windowId);
     } catch (_) {
       // The delayed resolution callback may run after the window is disposed.
       return null;
@@ -1538,7 +1536,7 @@ class ScreenAdjustor {
       double scale = isWindows ? screen.scaleFactor : 1.0;
       final Rect wndRect;
       try {
-        wndRect = await WindowController.fromWindowId(windowId).getFrame();
+        wndRect = await sessionWindowGetFrame(windowId);
       } catch (e) {
         debugPrint("Failed to get frame of window $windowId, it may be hidden");
         return null;
@@ -1662,7 +1660,6 @@ class ScreenAdjustor {
     final view = context != null ? View.of(context) : views.first;
     await updateScreen();
     if (_screen != null) {
-      final wc = WindowController.fromWindowId(windowId);
       final wasFullscreen = isFullscreen;
       cbExitFullscreen();
       if (wasFullscreen) {
@@ -1678,7 +1675,7 @@ class ScreenAdjustor {
         if (isMaximized == true) {
           // setFrame may be ignored while the native window is maximized.
           try {
-            await wc.unmaximize();
+            await sessionWindowUnmaximize(windowId);
           } catch (_) {
             return;
           }
@@ -1695,7 +1692,7 @@ class ScreenAdjustor {
         return;
       }
       try {
-        await wc.setFrame(frame);
+        await sessionWindowSetFrame(windowId, frame);
       } catch (_) {
         return;
       }

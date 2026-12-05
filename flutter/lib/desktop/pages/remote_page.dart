@@ -19,6 +19,7 @@ import '../../models/input_model.dart';
 import '../../models/platform_model.dart';
 import '../../models/shortcut_model.dart';
 import '../../common/shared_state.dart';
+import '../../common/widgets/peer_thumbnail.dart';
 import '../../utils/image.dart';
 import '../widgets/remote_toolbar.dart';
 import '../widgets/kb_layout_type_chooser.dart';
@@ -90,6 +91,7 @@ class _RemotePageState extends State<RemotePage>
         WidgetsBindingObserver,
         TickerProviderStateMixin {
   Timer? _timer;
+  Timer? _thumbnailTimer;
   String keyboardMode = "legacy";
   bool _isWindowBlur = false;
   // Known macOS remote-input trade-offs (kept simple intentionally):
@@ -177,6 +179,15 @@ class _RemotePageState extends State<RemotePage>
             toolbarState: widget.toolbarState);
         registerToolbarShortcuts(context, widget.id, _ffi);
       }
+      // RustDesk Remote: keep a picture of this machine's screen for its
+      // device card, a few seconds in so the desktop has settled.
+      _thumbnailTimer?.cancel();
+      _thumbnailTimer = Timer(const Duration(seconds: 8), () {
+        if (!mounted) return;
+        final display = _ffi.ffiModel.pi.currentDisplay;
+        if (display == kAllDisplayValue) return;
+        PeerThumbnails.capture(_ffi.sessionId, peerId, display);
+      });
     });
     _ffi.canvasModel.initializeEdgeScrollFallback(this);
     _ffi.start(
@@ -670,6 +681,8 @@ class _RemotePageState extends State<RemotePage>
     // MouseRegion.onExit never fired (e.g., tab closed while cursor inside).
     if (!isWeb) bind.hostStopSystemKeyPropagate(stopped: true);
 
+    _thumbnailTimer?.cancel();
+    _thumbnailTimer = null;
     _pointerLockCenterDebounceTimer?.cancel();
     _pointerLockCenterDebounceTimer = null;
     _waylandKeyboardModeWorker?.dispose();

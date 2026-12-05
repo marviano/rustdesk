@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:dynamic_layouts/dynamic_layouts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/consts.dart';
@@ -237,12 +236,14 @@ class _PeersViewState extends State<_PeersView>
             var peers = snapshot.data!;
             if (peers.length > 1000) peers = peers.sublist(0, 1000);
             gFFI.peerTabModel.setCurrentTabCachedPeers(peers);
-            buildOnePeer(Peer peer, bool isPortrait) {
+            buildOnePeer(Peer peer, bool isPortrait, {bool stretch = false}) {
               final visibilityChild = VisibilityDetector(
                 key: ValueKey(_cardId(peer.id)),
                 onVisibilityChanged: onVisibilityChanged,
                 child: widget.peerCardBuilder(peer),
               );
+              // In the grid the tile already carries the size.
+              if (stretch) return visibilityChild;
               // `Provider.of<PeerTabModel>(context)` will causes infinete loop.
               // Because `gFFI.peerTabModel.setCurrentTabCachedPeers(peers)` will trigger `notifyListeners()`.
               //
@@ -277,19 +278,44 @@ class _PeersViewState extends State<_PeersView>
                         itemCount: peers.length,
                         itemBuilder: (BuildContext context, int index) {
                           return buildOnePeer(peers[index], false).marginOnly(
-                              right: space,
                               top: index == 0 ? 0 : space / 2,
                               bottom: space / 2);
                         },
                       )
-                    : DynamicGridView.builder(
-                        gridDelegate: SliverGridDelegateWithWrapping(
-                            mainAxisSpacing: space / 2,
-                            crossAxisSpacing: space),
-                        itemCount: peers.length,
-                        itemBuilder: (BuildContext context, int index) {
-                          return buildOnePeer(peers[index], false);
-                        }));
+                    // RustDesk Remote: the cards share the row evenly, so the
+                    // grid ends flush with the right edge instead of leaving a
+                    // ragged gap behind the last card of each row.
+                    : LayoutBuilder(builder: (context, constraints) {
+                        const minCardWidth = 220.0;
+                        final cardHeight =
+                            peerCardUiType.value == PeerUiType.grid
+                                ? 140.0
+                                : 42.0;
+                        final available = constraints.maxWidth;
+                        if (!available.isFinite || available <= 0) {
+                          return const SizedBox.shrink();
+                        }
+                        var columns =
+                            ((available + space) / (minCardWidth + space))
+                                .floor();
+                        if (columns < 1) columns = 1;
+                        final cardWidth =
+                            (available - space * (columns - 1)) / columns;
+                        return GridView.builder(
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: columns,
+                            crossAxisSpacing: space,
+                            mainAxisSpacing: space,
+                            childAspectRatio: cardWidth / cardHeight,
+                          ),
+                          itemCount: peers.length,
+                          itemBuilder: (BuildContext context, int index) {
+                            return buildOnePeer(peers[index], false,
+                                stretch: true);
+                          },
+                        );
+                      }));
 
             if (updateEvent == UpdateEvent.load) {
               _curPeers.clear();

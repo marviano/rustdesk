@@ -769,6 +769,7 @@ class _GeneralState extends State<_General> {
               bind.mainCheckHwcodec();
             }
           },
+          trailing: const InfoTooltipIcon(tipKey: 'hardware-codec-tip'),
         )
       ]),
     );
@@ -899,6 +900,10 @@ class _GeneralState extends State<_General> {
     }(), hasData: (res) {
       Map<String, String> data = res as Map<String, String>;
       List<dynamic> langsList = jsonDecode(data['langs']!);
+      // RustDesk Remote ships English and Indonesian only.
+      const offered = ['en', 'id'];
+      langsList =
+          langsList.where((v) => offered.contains(v[0] as String)).toList();
       Map<String, String> langsMap = {for (var v in langsList) v[0]: v[1]};
       List<String> keys = langsMap.keys.toList();
       List<String> values = langsMap.values.toList();

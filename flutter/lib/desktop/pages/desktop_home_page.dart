@@ -76,14 +76,15 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     ));
   }
 
-  /// Compact card with this device's ID and password (and any warning cards
-  /// such as "service is not running"), styled like the connect card.
+  /// Compact card with this device's ID and one-time password (and any
+  /// warning cards such as "service is not running"), shown next to the
+  /// "Control Remote Desktop" card.
   Widget buildYourDesktopCard(BuildContext context) {
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: Container(
         width: 300,
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: const BorderRadius.all(Radius.circular(16)),
@@ -94,38 +95,214 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           mainAxisSize: MainAxisSize.min,
           children: [
             buildPresetPasswordWarning(),
-            Row(
-              children: [
-                Text(
-                  translate("Your Desktop"),
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.merge(const TextStyle(height: 1)),
-                ),
-                const SizedBox(width: 8),
-                // Signature: live status dot, same as on the device cards.
-                Obx(() {
-                  final ready =
-                      stateGlobal.svcStatus.value == SvcStatus.ready;
-                  return Tooltip(
-                    message: translate(ready ? 'Ready' : 'Not ready'),
-                    child: CircleAvatar(
-                        radius: 4,
-                        backgroundColor:
-                            ready ? MyTheme.online : MyTheme.gMutedDark),
-                  );
-                }),
-              ],
-            ).marginOnly(bottom: 8),
-            buildIDBoard(context, compact: true),
-            buildPasswordBoard(context, compact: true),
+            _cardHeader(context),
+            const SizedBox(height: 20),
+            _cardIdRow(context),
+            const SizedBox(height: 16),
+            _cardPasswordRow(context),
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value)),
           ],
         ),
       ),
     );
   }
+
+  Widget _cardHeader(BuildContext context) {
+    return Row(
+      children: [
+        Text(
+          translate('Your Desktop'),
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.merge(const TextStyle(height: 1.2)),
+        ),
+        const SizedBox(width: 8),
+        // Signature: live status dot, same as on the device cards.
+        Obx(() {
+          final ready = stateGlobal.svcStatus.value == SvcStatus.ready;
+          return Tooltip(
+            message: translate(ready ? 'Ready' : 'Not ready'),
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: ready ? MyTheme.online : MyTheme.gMutedDark,
+              ),
+            ),
+          );
+        }),
+        const Spacer(),
+        if (!bind.isDisableSettings())
+          _cardIconButton(
+            context,
+            icon: Icons.tune_rounded,
+            message: 'Settings',
+            onTap: DesktopTabPage.onAddSetting,
+          ),
+      ],
+    );
+  }
+
+  Widget _cardFieldLabel(BuildContext context, String key) => Text(
+        translate(key),
+        style: TextStyle(
+          fontSize: 12,
+          height: 1.2,
+          color: Theme.of(context)
+              .textTheme
+              .titleLarge
+              ?.color
+              ?.withOpacity(0.55),
+        ),
+      );
+
+  Widget _cardIconButton(
+    BuildContext context, {
+    required IconData icon,
+    required String message,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: translate(message),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: _cardIconGlyph(context, icon),
+        ),
+      ),
+    );
+  }
+
+  Widget _cardIdRow(BuildContext context) {
+    final model = gFFI.serverModel;
+    copyId() {
+      Clipboard.setData(
+          ClipboardData(text: model.serverId.text.replaceAll(' ', '')));
+      showToast(translate('Copied'));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _cardFieldLabel(context, 'ID'),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: copyId,
+                child: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: model.serverId,
+                  builder: (context, value, _) => Text(
+                    value.text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      height: 1.25,
+                      fontWeight: FontWeight.w500,
+                      fontFamily: 'Consolas',
+                      fontFamilyFallback: ['Cascadia Mono'],
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            _cardIconButton(
+              context,
+              icon: Icons.copy_rounded,
+              message: 'Copy to clipboard',
+              onTap: copyId,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _cardPasswordRow(BuildContext context) {
+    return Consumer<ServerModel>(builder: (context, model, child) {
+      final showOneTime = model.approveMode != 'click' &&
+          model.verificationMethod != kUsePermanentPassword;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cardFieldLabel(context, 'One-time Password'),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: model.serverPasswd,
+                  builder: (context, value, _) => InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: showOneTime
+                        ? () {
+                            Clipboard.setData(
+                                ClipboardData(text: value.text));
+                            showToast(translate('Copied'));
+                          }
+                        : null,
+                    child: Text(
+                      value.text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        height: 1.5,
+                        fontFamily: 'Consolas',
+                        fontFamilyFallback: ['Cascadia Mono'],
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (showOneTime)
+                AnimatedRotationWidget(
+                  onPressed: () => bind.mainUpdateTemporaryPassword(),
+                  child: _cardIcon(
+                      context, Icons.refresh_rounded, 'Refresh Password'),
+                ),
+              if (!bind.isDisableSettings())
+                _cardIconButton(
+                  context,
+                  icon: Icons.edit_outlined,
+                  message: 'Change Password',
+                  onTap: () =>
+                      DesktopSettingPage.switch2page(SettingsTabKey.safety),
+                ),
+            ],
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _cardIcon(BuildContext context, IconData icon, String message) =>
+      Tooltip(
+        message: translate(message),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: _cardIconGlyph(context, icon),
+        ),
+      );
+
+  Widget _cardIconGlyph(BuildContext context, IconData icon) => Icon(
+        icon,
+        size: 18,
+        color: Theme.of(context)
+            .textTheme
+            .titleLarge
+            ?.color
+            ?.withOpacity(0.55),
+      );
 
   Widget _buildBlock({required Widget child}) {
     return buildRemoteBlock(
@@ -245,25 +422,22 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
-  buildIDBoard(BuildContext context, {bool compact = false}) {
+  buildIDBoard(BuildContext context) {
     final model = gFFI.serverModel;
     return Container(
-      margin: compact
-          ? const EdgeInsets.only(right: 0)
-          : const EdgeInsets.only(left: 20, right: 11),
+      margin: const EdgeInsets.only(left: 20, right: 11),
       height: 57,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          if (!compact)
-            Container(
-              width: 2,
-              decoration: const BoxDecoration(color: MyTheme.accent),
-            ).marginOnly(top: 5),
+          Container(
+            width: 2,
+            decoration: const BoxDecoration(color: MyTheme.accent),
+          ).marginOnly(top: 5),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(left: compact ? 0 : 7),
+              padding: const EdgeInsets.only(left: 7),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -308,12 +482,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           border: InputBorder.none,
                           contentPadding: EdgeInsets.only(top: 10, bottom: 10),
                         ),
-                        style: TextStyle(
-                          fontSize: compact ? 24 : 22,
-                          fontWeight: compact ? FontWeight.w500 : null,
-                          fontFamily: compact ? 'Consolas' : null,
-                          fontFamilyFallback: const ['Cascadia Mono'],
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontFamilyFallback: ['Cascadia Mono'],
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ).workaroundFreezeLinuxMint(),
                     ),
@@ -352,40 +524,36 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
-  buildPasswordBoard(BuildContext context, {bool compact = false}) {
+  buildPasswordBoard(BuildContext context) {
     return ChangeNotifierProvider.value(
         value: gFFI.serverModel,
         child: Consumer<ServerModel>(
           builder: (context, model, child) {
-            return buildPasswordBoard2(context, model, compact: compact);
+            return buildPasswordBoard2(context, model);
           },
         ));
   }
 
-  buildPasswordBoard2(BuildContext context, ServerModel model,
-      {bool compact = false}) {
+  buildPasswordBoard2(BuildContext context, ServerModel model) {
     RxBool refreshHover = false.obs;
     RxBool editHover = false.obs;
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
     final showOneTime = model.approveMode != 'click' &&
         model.verificationMethod != kUsePermanentPassword;
     return Container(
-      margin: compact
-          ? const EdgeInsets.only(top: 6, bottom: 6)
-          : const EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
+      margin: const EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          if (!compact)
-            Container(
-              width: 2,
-              height: 52,
-              decoration: BoxDecoration(color: MyTheme.accent),
-            ),
+          Container(
+            width: 2,
+            height: 52,
+            decoration: BoxDecoration(color: MyTheme.accent),
+          ),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(left: compact ? 0 : 7),
+              padding: const EdgeInsets.only(left: 7),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

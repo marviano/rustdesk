@@ -7,5 +7,6 @@
   {"action": "toggle_show_remote_cursor", "mods": ["primary", "alt", "shift"], "key": "m"},
   {"action": "toggle_mute",               "mods": ["primary", "alt", "shift"], "key": "s"},
   {"action": "toggle_block_input",        "mods": ["primary", "alt", "shift"], "key": "i"},
-  {"action": "toggle_chat",               "mods": ["primary", "alt", "shift"], "key": "c"}
+  {"action": "toggle_chat",               "mods": ["primary", "alt", "shift"], "key": "c"},
+  {"action": "close_tab",                  "mods": ["primary"],                   "key": "w"}
 ]

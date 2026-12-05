@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
+import 'package:flutter_hbb/common/widgets/peer_thumbnail.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -308,6 +309,7 @@ class _PeerCardState extends State<_PeerCard>
                 Expanded(
                   child: _MonitorScreen(
                     online: peer.online,
+                    peerId: peer.id,
                     child: Row(
                       children: [
                         Expanded(
@@ -1620,8 +1622,13 @@ void connectInPeerTab(BuildContext context, Peer peer, PeerTabIndex tab,
 /// glow line at the bottom of the screen, the only color on the card.
 class _MonitorScreen extends StatelessWidget {
   final bool online;
+  final String peerId;
   final Widget child;
-  const _MonitorScreen({Key? key, required this.online, required this.child})
+  const _MonitorScreen(
+      {Key? key,
+      required this.online,
+      required this.peerId,
+      required this.child})
       : super(key: key);
 
   @override
@@ -1645,19 +1652,33 @@ class _MonitorScreen extends StatelessWidget {
                   colors: [MyTheme.screenTop, MyTheme.screenBottom],
                 ),
               ),
-              child: Stack(
-                children: [
-                  Positioned.fill(child: child),
-                  if (online)
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      bottom: 0,
-                      height: 2,
-                      child: Container(color: MyTheme.online.withOpacity(0.6)),
+              // Once a session has left a picture of this machine's screen,
+              // the screen shows it instead of the platform glyph.
+              child: Obx(() {
+                PeerThumbnails.revision.value;
+                final hasShot = PeerThumbnails.pathOf(peerId) != null;
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: hasShot
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: PeerThumbnail(peerId: peerId),
+                            )
+                          : child,
                     ),
-                ],
-              ),
+                    if (online)
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: 0,
+                        height: 2,
+                        child:
+                            Container(color: MyTheme.online.withOpacity(0.6)),
+                      ),
+                  ],
+                );
+              }),
             ),
           ),
           Container(width: 20, height: 6, color: stand),
