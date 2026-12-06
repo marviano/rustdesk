@@ -26,7 +26,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("RustDesk Remote")]
 [assembly: AssemblyProduct("RustDesk Remote")]
-[assembly: AssemblyVersion("1.9.2.0")]
+[assembly: AssemblyVersion("1.9.3.0")]
 
 static class Cfg
 {
@@ -51,6 +51,8 @@ static class Cfg
     public const string TaskPeriodic = "RustDesk Remote Updater (harian)";
     // Nama lama tugas 6 jam-an; dihapus saat updater dipasang ulang.
     public const string TaskPeriodicOld = "RustDesk Remote Updater (6 jam)";
+    // Tugas sekali-jalan milik pengguna: membuka kembali RustDesk setelah update paksa.
+    public const string TaskReopen = "RustDesk Remote Reopen";
 
     // Izin untuk pihak yang mengontrol komputer ini: akses penuh (perangkat milik sendiri).
     public static readonly KeyValuePair<string, string>[] FullAccessOptions = {
@@ -463,6 +465,37 @@ static class Util
             }
         }
         catch { }
+    }
+
+    // Pengguna yang sedang login di konsol, null kalau tidak ada.
+    static string InteractiveUser()
+    {
+        try
+        {
+            using (var q = new System.Management.ManagementObjectSearcher("SELECT UserName FROM Win32_ComputerSystem"))
+                foreach (System.Management.ManagementObject o in q.Get())
+                {
+                    string u = o["UserName"] as string;
+                    if (!string.IsNullOrEmpty(u)) return u;
+                }
+        }
+        catch { }
+        return null;
+    }
+
+    // Tugas SYSTEM tidak bisa menjalankan program di desktop pengguna, tapi tugas milik
+    // pengguna itu bisa. /ST di masa lalu membuatnya tidak pernah jalan sendiri; tugas ini
+    // hanya dijalankan manual lalu dihapus.
+    public static void ReopenRustDeskForUser()
+    {
+        string user = InteractiveUser();
+        if (user == null) return;
+        string tn = "\"" + Cfg.TaskReopen + "\"";
+        RunNoOutput("schtasks.exe", "/Create /F /TN " + tn + " /SC ONCE /ST 00:00 /RU \"" + user
+            + "\" /IT /TR \"\\\"" + Cfg.RustDeskExe + "\\\"\"", 30000);
+        RunNoOutput("schtasks.exe", "/Run /TN " + tn, 30000);
+        Thread.Sleep(5000);
+        RunNoOutput("schtasks.exe", "/Delete /F /TN " + tn, 30000);
     }
 
     // ---------- updater SYSTEM ----------

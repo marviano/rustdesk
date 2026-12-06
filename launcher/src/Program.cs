@@ -339,12 +339,14 @@ static class Program
                 Util.Log("RustDesk sudah terbaru (" + (installed ?? "-") + ", build " + Util.InstalledBuild() + ")");
                 return 0;
             }
-            if (Util.RustDeskInUse()) Util.Log("update " + rel.Label + " dipaksa: RustDesk sedang dipakai, sesi akan terputus");
+            bool wasInUse = Util.RustDeskInUse();
+            if (wasInUse) Util.Log("update " + rel.Label + " dipaksa: RustDesk sedang dipakai, sesi akan terputus");
             string tmp = Path.Combine(Cfg.UpdaterDir, rel.File);
             Util.Log("mengunduh RustDesk " + rel.Label);
             Util.DownloadRelease(rel, tmp, null);
             int rc = ElevatedUpdate(tmp, rel.Version, rel.Build);
             Util.Log(rc == 0 ? "RustDesk " + rel.Label + " terpasang" : "pemasangan RustDesk gagal");
+            if (rc == 0 && wasInUse) Util.ReopenRustDeskForUser();
             return rc;
         }
         catch (Exception ex) { Util.Log("system-update error: " + ex.Message); return 1; }
