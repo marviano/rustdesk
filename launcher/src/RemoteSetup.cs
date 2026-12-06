@@ -26,7 +26,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("RustDesk Remote")]
 [assembly: AssemblyProduct("RustDesk Remote")]
-[assembly: AssemblyVersion("1.9.1.0")]
+[assembly: AssemblyVersion("1.9.2.0")]
 
 static class Cfg
 {
@@ -44,11 +44,13 @@ static class Cfg
 
     // Naikkan setiap kali pengaturan tingkat-mesin (server, izin) berubah: perangkat akan
     // menerapkannya sekali (satu kali izin Administrator) saat launcher dibuka.
-    public const int MachineConfigVersion = 6;
+    public const int MachineConfigVersion = 7;
 
     // Updater otomatis: tugas terjadwal sebagai SYSTEM (tanpa jendela izin, tanpa login).
     public const string TaskStartup = "RustDesk Remote Updater (startup)";
-    public const string TaskPeriodic = "RustDesk Remote Updater (6 jam)";
+    public const string TaskPeriodic = "RustDesk Remote Updater (harian)";
+    // Nama lama tugas 6 jam-an; dihapus saat updater dipasang ulang.
+    public const string TaskPeriodicOld = "RustDesk Remote Updater (6 jam)";
 
     // Izin untuk pihak yang mengontrol komputer ini: akses penuh (perangkat milik sendiri).
     public static readonly KeyValuePair<string, string>[] FullAccessOptions = {
@@ -443,6 +445,26 @@ static class Util
         catch { }
     }
 
+    // Update dipasang walau RustDesk sedang dipakai: tutup dulu semua proses RustDesk
+    // milik pengguna (service dibiarkan, installer yang menghentikannya).
+    public static void CloseRustDesk()
+    {
+        try
+        {
+            using (var q = new System.Management.ManagementObjectSearcher(
+                "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = 'rustdesk.exe'"))
+            {
+                foreach (System.Management.ManagementObject o in q.Get())
+                {
+                    string cmd = (o["CommandLine"] as string) ?? "";
+                    if (cmd.IndexOf("--service", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    try { Process.GetProcessById(Convert.ToInt32(o["ProcessId"])).Kill(); } catch { }
+                }
+            }
+        }
+        catch { }
+    }
+
     // ---------- updater SYSTEM ----------
 
     public static void Log(string msg)
@@ -494,7 +516,8 @@ static class Util
             if (!SamePath(Cfg.SelfExe, Cfg.UpdaterExe)) ReplaceFile(Cfg.SelfExe, Cfg.UpdaterExe);
             string tr = " /TR \"\\\"" + Cfg.UpdaterExe + "\\\" --system-update\"";
             RunNoOutput("schtasks.exe", "/Create /F /TN \"" + Cfg.TaskStartup + "\" /SC ONSTART /DELAY 0002:00 /RU SYSTEM /RL HIGHEST" + tr, 30000);
-            RunNoOutput("schtasks.exe", "/Create /F /TN \"" + Cfg.TaskPeriodic + "\" /SC HOURLY /MO 6 /RU SYSTEM /RL HIGHEST" + tr, 30000);
+            RunNoOutput("schtasks.exe", "/Delete /F /TN \"" + Cfg.TaskPeriodicOld + "\"", 30000);
+            RunNoOutput("schtasks.exe", "/Create /F /TN \"" + Cfg.TaskPeriodic + "\" /SC DAILY /ST 08:00 /RU SYSTEM /RL HIGHEST" + tr, 30000);
             Log("updater + tugas terjadwal terpasang (" + Cfg.UpdaterExe + ")");
         }
         catch (Exception ex) { Log("gagal memasang updater: " + ex.Message); }

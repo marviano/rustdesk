@@ -147,7 +147,7 @@ class TrayApp : ApplicationContext
         statusTimer.Tick += delegate { UpdateTrayStatus(); };
         statusTimer.Start();
 
-        timer.Interval = 6 * 60 * 60 * 1000;
+        timer.Interval = 24 * 60 * 60 * 1000;
         timer.Tick += delegate { Check(false, false, true, true); };
         timer.Start();
 
@@ -280,6 +280,7 @@ static class Program
         if (!Util.Acquire(installLock, 10 * 60 * 1000)) return 1;
         try
         {
+            Util.CloseRustDesk();
             Util.RunNoOutput(installer, "--silent-install", 300000);
             var target = Util.ParseVersion(version);
             Util.WaitFor(() =>
@@ -297,7 +298,7 @@ static class Program
         finally { if (installLock != null) { try { installLock.ReleaseMutex(); } catch { } } }
     }
 
-    // Dijalankan tugas terjadwal sebagai SYSTEM: saat komputer menyala dan tiap 6 jam.
+    // Dijalankan tugas terjadwal sebagai SYSTEM: saat komputer menyala dan tiap hari jam 08:00.
     static int SystemUpdate(string[] args)
     {
         bool updated = args.Contains("--updated");
@@ -338,11 +339,7 @@ static class Program
                 Util.Log("RustDesk sudah terbaru (" + (installed ?? "-") + ", build " + Util.InstalledBuild() + ")");
                 return 0;
             }
-            if (Util.RustDeskInUse())
-            {
-                Util.Log("update " + rel.Label + " ditunda: RustDesk sedang dipakai");
-                return 0;
-            }
+            if (Util.RustDeskInUse()) Util.Log("update " + rel.Label + " dipaksa: RustDesk sedang dipakai, sesi akan terputus");
             string tmp = Path.Combine(Cfg.UpdaterDir, rel.File);
             Util.Log("mengunduh RustDesk " + rel.Label);
             Util.DownloadRelease(rel, tmp, null);
