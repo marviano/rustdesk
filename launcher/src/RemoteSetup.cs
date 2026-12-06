@@ -26,7 +26,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("RustDesk Remote")]
 [assembly: AssemblyProduct("RustDesk Remote")]
-[assembly: AssemblyVersion("1.9.0.0")]
+[assembly: AssemblyVersion("1.9.1.0")]
 
 static class Cfg
 {
@@ -278,9 +278,11 @@ static class Util
 
     // RustDesk terbaru yang harus dipasang: build fork "RustDesk Remote" dari VPS untuk Windows
     // 64-bit 8+; RustDesk resmi (sciter) untuk Windows 7 / 32-bit. null jika tidak diketahui.
+    // PC yang sudah memakai build fork tetap memakai manifest fork, meski sisa instalasi
+    // RustDesk x86 membuat UseSciter bernilai true.
     public static RustDeskRelease LatestRelease(int timeoutMs)
     {
-        if (!Cfg.UseSciter)
+        if (!Cfg.UseSciter || InstalledBuild() > 0)
         {
             try
             {

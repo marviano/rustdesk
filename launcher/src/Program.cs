@@ -200,7 +200,7 @@ class TrayApp : ApplicationContext
         {
             try
             {
-                var latestTask = Task.Run(() => Util.LatestRelease(5000));
+                var latestTask = Task.Run(() => Util.LatestRelease(15000));
 
                 Util.RemoveRustDeskTray();
                 string relaunch = "--updated" + (open ? "" : " --tray") + (manual ? " --check" : "");
@@ -228,7 +228,10 @@ class TrayApp : ApplicationContext
                 }
                 else if (manual)
                 {
-                    Balloon("Sudah versi terbaru", VersionText().Replace("Versi", "Launcher"));
+                    if (latest == null)
+                        Balloon("Gagal memeriksa pembaruan", "Server update tidak bisa dihubungi. Coba lagi nanti.");
+                    else
+                        Balloon("Sudah versi terbaru", VersionText().Replace("Versi", "Launcher"));
                 }
 
                 Ui(() => { versionItem.Text = VersionText(); UpdateTrayStatus(); });
