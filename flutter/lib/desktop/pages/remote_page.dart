@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_hbb/main.dart';
 import 'package:flutter_hbb/models/state_model.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../../consts.dart';
 import '../../common/widgets/overlay.dart';
@@ -88,6 +90,7 @@ class _RemotePageState extends State<RemotePage>
     with
         AutomaticKeepAliveClientMixin,
         MultiWindowListener,
+        WindowListener,
         WidgetsBindingObserver,
         TickerProviderStateMixin {
   Timer? _timer;
@@ -219,6 +222,12 @@ class _RemotePageState extends State<RemotePage>
           sessionId: sessionId, arg: kOptionZoomCursor);
     });
     DesktopMultiWindow.addListener(this);
+    // A session tab of the main window gets no sub-window event, so nothing
+    // reported the blur and the grab kept sending keys to the peer after the
+    // user switched to another app.
+    if (kWindowId == null) {
+      windowManager.addListener(this);
+    }
     // if (!_isCustomCursorInited) {
     //   customCursorController.registerNeedUpdateCursorCallback(
     //       (String? lastKey, String? currentKey) async {
@@ -696,6 +705,9 @@ class _RemotePageState extends State<RemotePage>
       _ffi.inputModel.enterOrLeave(false);
     }
     DesktopMultiWindow.removeListener(this);
+    if (kWindowId == null) {
+      windowManager.removeListener(this);
+    }
     _ffi.dialogManager.hideMobileActionsOverlay();
     _ffi.imageModel.disposeImage();
     _ffi.cursorModel.disposeImages();

@@ -2716,6 +2716,17 @@ pub fn is_foreground_window_elevated() -> ResultType<bool> {
     }
 }
 
+/// The rdev grab hook is process-wide: it keeps swallowing keys after the user
+/// switches to another app, whether or not the UI reports the window blur.
+/// Keystrokes belong to the peer only while a window of ours is in front.
+pub fn is_foreground_window_ours() -> bool {
+    unsafe {
+        let mut process_id: DWORD = 0;
+        GetWindowThreadProcessId(GetForegroundWindow(), &mut process_id);
+        process_id != 0 && process_id == GetCurrentProcessId()
+    }
+}
+
 fn get_current_pid() -> u32 {
     unsafe { GetCurrentProcessId() }
 }

@@ -681,7 +681,14 @@ fn start_grab_loop() {
                 return None;
             }
 
-            let res = if KEYBOARD_HOOKED.load(Ordering::SeqCst) {
+            // The hook is process-wide, so a missed blur would keep feeding the peer
+            // keys the user is typing into another app.
+            #[cfg(target_os = "windows")]
+            let hooked = KEYBOARD_HOOKED.load(Ordering::SeqCst)
+                && crate::platform::windows::is_foreground_window_ours();
+            #[cfg(not(target_os = "windows"))]
+            let hooked = KEYBOARD_HOOKED.load(Ordering::SeqCst);
+            let res = if hooked {
                 client::process_event(&get_keyboard_mode(), &event, None);
                 if is_press {
                     None
