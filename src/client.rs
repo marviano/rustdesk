@@ -857,6 +857,18 @@ impl Client {
         } else {
             NatType::from_i32(my_nat_type).unwrap_or(NatType::UNKNOWN_NAT)
         };
+        // hbbs answers a peer behind the same public IP with FetchLocalAddr whatever the NAT type,
+        // so a LAN peer still connects directly (is_local); any other peer sees SYMMETRIC and
+        // replies through the relay instead of punching a slow or flaky direct path.
+        let relay_unless_lan = !interface.is_force_relay() && crate::get_relay_unless_lan_enabled();
+        let nat_type = if relay_unless_lan {
+            NatType::SYMMETRIC
+        } else {
+            nat_type
+        };
+        if relay_unless_lan {
+            ipv6 = None;
+        }
 
         let switch_code = interface.get_switch_code();
         let legacy_secure = !key.is_empty() && (!token.is_empty() || !switch_code.is_empty());
